@@ -1,0 +1,43 @@
+# m.plan 자료 창고: 하루 두 번 한국은행 ECOS에서 시장 지표를 받아 market.json을 새로 올린다.
+# 인증키는 저장소 비밀값 ECOS_KEY에서만 꺼내 쓴다 (실행 기록에는 남지 않는다).
+name: 시장 자료 받기
+
+on:
+  schedule:
+    # 한국 시간 오전 10시 17분, 오후 7시 17분 (GitHub의 시계는 영국 시간(UTC)이라 9시간 빼서 적는다)
+    - cron: '17 1,10 * * *'
+  # Actions 화면의 'Run workflow' 단추로 바로 돌릴 수 있다
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: market
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # GitHub 서버에 깔려 있는 Node로 돈다 (따로 설치할 것 없음)
+      - name: 한국은행에서 받기
+        run: node update.mjs market.json
+        env:
+          ECOS_KEY: ${{ secrets.ECOS_KEY }}
+
+      # 받은 것이 있으면 올린다. 앞 단계가 '알림'으로 끝나도(지난 값으로 메운 경우) 받은 것은 올린다
+      - name: 바뀐 자료 올리기
+        if: ${{ !cancelled() }}
+        run: |
+          git add market.json 2>/dev/null || exit 0
+          if git diff --cached --quiet; then echo "바뀐 것이 없습니다."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "시장 자료 $(date +'%Y-%m-%d %H:%M')"
+          git push -q
