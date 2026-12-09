@@ -1,7 +1,11 @@
 // m.plan 자료 창고 실행 파일. m.plan 프로그램의 tools/feed/update.ts와 src/lib/market.ts를 묶은 것입니다 (npm run feed로 다시 만듭니다). 여기서 직접 고치지 마세요.
 import { appendFile, readFile, rename, writeFile } from "node:fs/promises";
 // src/lib/market.ts
-/** 홈에 보여 주는 지표. 코드는 2026-12-09에 ECOS에서 확인했다 */
+/**
+* 홈에 보여 주는 지표. 코드는 2026-12-09에 ECOS에서 확인했다.
+* 광주는 KB 지수(901Y062)에 없어서 한국부동산원의 아파트 매매 실거래가격지수(901Y089)를 쓴다. 실거래 신고를 모아 만들어 석 달쯤 늦게 나온다.
+* 한국부동산원의 정기 조사 지수(901Y149 등)는 2026년 6월부터 광주를 전남과 묶어(전남광주) 내므로, 광주만 따로 1년을 볼 수 있는 것은 이 지수뿐이다.
+*/
 const MARKET = [
 	{
 		id: "base",
@@ -56,6 +60,15 @@ const MARKET = [
 		cycle: "M",
 		item: "P63ACA",
 		unit: "index"
+	},
+	{
+		id: "aptGwangju",
+		name: "아파트값 · 광주",
+		note: "한국부동산원 실거래가격지수",
+		stat: "901Y089",
+		cycle: "M",
+		item: "800",
+		unit: "index"
 	}
 ];
 const ECOS_SOURCE = "한국은행 경제통계시스템(ECOS)";
@@ -64,7 +77,7 @@ const ymd = (d) => `${d.getFullYear()}${p2$1(d.getMonth() + 1)}${p2$1(d.getDate(
 const ymOf = (d) => `${d.getFullYear()}${p2$1(d.getMonth() + 1)}`;
 /**
 * 한 지표를 1년 남짓 받는 ECOS 주소의 조각들 ('/'로 이으면 주소가 된다).
-* 달마다 나오는 통계는 한두 달 늦게 나오므로, 마지막 값의 1년 전까지 들어오게 16개월 앞부터 받는다.
+* 달마다 나오는 통계는 한두 달(실거래가격지수는 석 달쯤) 늦게 나오므로, 마지막 값의 1년 전까지 들어오게 16개월 앞부터 받는다.
 */
 function ecosParts(key, def, today) {
 	const from = def.cycle === "D" ? ymd(new Date(today.getFullYear() - 1, today.getMonth(), today.getDate() - 10)) : ymOf(new Date(today.getFullYear(), today.getMonth() - 16, 1));
